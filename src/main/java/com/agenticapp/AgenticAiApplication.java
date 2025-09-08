@@ -7,7 +7,7 @@ import org.springframework.data.mongodb.repository.config.EnableMongoRepositorie
 
 @SpringBootApplication
 @EnableJpaRepositories(basePackages = "com.agenticapp.repository.jpa")
-@EnableMongoRepositories(basePackages = "com.agenticapp.repository.mongo")
+// @EnableMongoRepositories(basePackages = "com.agenticapp.repository.mongo") // Disabled for testing
 public class AgenticAiApplication {
 
     public static void main(String[] args) {
