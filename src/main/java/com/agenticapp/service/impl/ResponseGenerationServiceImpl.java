@@ -5,6 +5,8 @@ import com.agenticapp.dto.QueryResponse;
 import com.agenticapp.model.Query;
 import com.agenticapp.model.QueryResult;
 import com.agenticapp.service.ResponseGenerationService;
+import com.agenticapp.service.OpenAiServiceHelper;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -18,6 +20,9 @@ import java.util.stream.Collectors;
 public class ResponseGenerationServiceImpl implements ResponseGenerationService {
     
     private static final Logger logger = LoggerFactory.getLogger(ResponseGenerationServiceImpl.class);
+    
+    @Autowired
+    private OpenAiServiceHelper openAiService;
     
     @Override
     public QueryResponse generateResponse(Query query, List<QueryResult> results, QueryRequest request) {
@@ -78,38 +83,47 @@ public class ResponseGenerationServiceImpl implements ResponseGenerationService 
         }
         
         try {
-            StringBuilder synthesis = new StringBuilder();
+            // Use GPT-4 to synthesize information from multiple sources
+            String systemMessage = "You are an AI assistant that synthesizes information from multiple sources. " +
+                    "Create a comprehensive, well-structured response that combines the provided information " +
+                    "into a coherent answer. Include confidence levels and source attribution where relevant.";
+            
+            StringBuilder userMessage = new StringBuilder();
+            userMessage.append("Please synthesize the following information from multiple sources:\n\n");
             
             // Group results by source
             var resultsBySource = results.stream()
                     .collect(Collectors.groupingBy(QueryResult::getSource));
             
-            synthesis.append("Based on information from multiple sources:\n\n");
-            
             for (var entry : resultsBySource.entrySet()) {
                 String source = entry.getKey().toString();
                 List<QueryResult> sourceResults = entry.getValue();
                 
-                synthesis.append("**").append(source).append(":**\n");
+                userMessage.append("**Source: ").append(source).append("**\n");
                 
                 for (QueryResult result : sourceResults) {
                     if (result.getContent() != null && !result.getContent().isEmpty()) {
-                        synthesis.append("- ").append(result.getContent()).append("\n");
+                        userMessage.append("- ").append(result.getContent()).append("\n");
                         
                         if (result.getConfidenceScore() != null) {
-                            synthesis.append("  (Confidence: ").append(String.format("%.1f", result.getConfidenceScore() * 100)).append("%)\n");
+                            userMessage.append("  (Confidence: ").append(String.format("%.1f", result.getConfidenceScore() * 100)).append("%)\n");
                         }
                     }
                 }
-                synthesis.append("\n");
+                userMessage.append("\n");
             }
             
-            // Add summary
-            synthesis.append("**Summary:** ");
-            synthesis.append("Found ").append(results.size()).append(" relevant results across ")
-                    .append(resultsBySource.size()).append(" different sources.");
+            // Get AI-synthesized response
+            String aiResponse = openAiService.sendChatCompletion(systemMessage, userMessage.toString());
             
-            return synthesis.toString();
+            // Add source attribution
+            StringBuilder finalResponse = new StringBuilder(aiResponse);
+            finalResponse.append("\n\n---\n**Sources:** ");
+            finalResponse.append(resultsBySource.keySet().stream()
+                    .map(Enum::toString)
+                    .collect(Collectors.joining(", ")));
+            
+            return finalResponse.toString();
             
         } catch (Exception e) {
             logger.error("Error synthesizing information: {}", e.getMessage(), e);

@@ -2,6 +2,8 @@ package com.agenticapp.service.impl;
 
 import com.agenticapp.model.QueryResult;
 import com.agenticapp.service.AiEvaluationService;
+import com.agenticapp.service.OpenAiServiceHelper;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -14,17 +16,35 @@ public class AiEvaluationServiceImpl implements AiEvaluationService {
     
     private static final Logger logger = LoggerFactory.getLogger(AiEvaluationServiceImpl.class);
     
+    @Autowired
+    private OpenAiServiceHelper openAiService;
+    
     @Override
     public QueryResult evaluateResult(QueryResult result) {
         logger.info("Evaluating result: {}", result.getId());
         
         try {
-            // Basic evaluation logic - in a real implementation, this would use AI models
             if (result.getContent() != null && !result.getContent().isEmpty()) {
-                result.setConfidenceScore(0.8); // Placeholder confidence score
-                result.setAccuracyScore(0.7);   // Placeholder accuracy score
+                // Use GPT-4 for real evaluation
+                String systemMessage = "You are an AI evaluator. Analyze the provided content for accuracy, relevance, and quality. " +
+                        "Respond with a JSON object containing: {\"confidence\": 0.0-1.0, \"accuracy\": 0.0-1.0, \"relevance\": 0.0-1.0, \"notes\": \"evaluation notes\"}";
+                
+                String userMessage = "Please evaluate this content:\n\n" + result.getContent();
+                
+                String aiResponse = openAiService.sendChatCompletion(systemMessage, userMessage);
+                
+                // Parse AI response and update result
+                EvaluationResponse evaluation = parseEvaluationResponse(aiResponse);
+                
+                result.setConfidenceScore(evaluation.confidence);
+                result.setAccuracyScore(evaluation.accuracy);
+                result.setRelevanceScore(evaluation.relevance);
                 result.setStatus(QueryResult.ResultStatus.EVALUATED);
-                result.setEvaluationNotes("Basic evaluation completed");
+                result.setEvaluationNotes(evaluation.notes);
+                
+                logger.info("AI evaluation completed for result {}: confidence={}, accuracy={}", 
+                           result.getId(), evaluation.confidence, evaluation.accuracy);
+                
             } else {
                 result.setConfidenceScore(0.1);
                 result.setAccuracyScore(0.1);
@@ -287,5 +307,81 @@ public class AiEvaluationServiceImpl implements AiEvaluationService {
         
         int totalWords = words1.length + words2.length;
         return totalWords > 0 ? (double) commonWords / totalWords : 0.0;
+    }
+    
+    // Helper method to parse AI evaluation response
+    private EvaluationResponse parseEvaluationResponse(String aiResponse) {
+        try {
+            // Simple JSON parsing - in production, use a proper JSON library
+            double confidence = 0.8; // Default values
+            double accuracy = 0.7;
+            double relevance = 0.8;
+            String notes = "AI evaluation completed";
+            
+            // Try to extract values from the response
+            if (aiResponse.contains("\"confidence\"")) {
+                String confidenceStr = extractJsonValue(aiResponse, "confidence");
+                if (confidenceStr != null) {
+                    confidence = Double.parseDouble(confidenceStr);
+                }
+            }
+            
+            if (aiResponse.contains("\"accuracy\"")) {
+                String accuracyStr = extractJsonValue(aiResponse, "accuracy");
+                if (accuracyStr != null) {
+                    accuracy = Double.parseDouble(accuracyStr);
+                }
+            }
+            
+            if (aiResponse.contains("\"relevance\"")) {
+                String relevanceStr = extractJsonValue(aiResponse, "relevance");
+                if (relevanceStr != null) {
+                    relevance = Double.parseDouble(relevanceStr);
+                }
+            }
+            
+            if (aiResponse.contains("\"notes\"")) {
+                String notesStr = extractJsonValue(aiResponse, "notes");
+                if (notesStr != null) {
+                    notes = notesStr.replace("\"", "");
+                }
+            }
+            
+            return new EvaluationResponse(confidence, accuracy, relevance, notes);
+            
+        } catch (Exception e) {
+            logger.warn("Failed to parse AI evaluation response, using defaults: {}", e.getMessage());
+            return new EvaluationResponse(0.8, 0.7, 0.8, "AI evaluation completed (parsing failed)");
+        }
+    }
+    
+    // Helper method to extract JSON values
+    private String extractJsonValue(String json, String key) {
+        try {
+            String pattern = "\"" + key + "\"\\s*:\\s*([^,}]+)";
+            java.util.regex.Pattern p = java.util.regex.Pattern.compile(pattern);
+            java.util.regex.Matcher m = p.matcher(json);
+            if (m.find()) {
+                return m.group(1).trim();
+            }
+        } catch (Exception e) {
+            logger.warn("Failed to extract JSON value for key {}: {}", key, e.getMessage());
+        }
+        return null;
+    }
+    
+    // Helper class for evaluation response
+    private static class EvaluationResponse {
+        final double confidence;
+        final double accuracy;
+        final double relevance;
+        final String notes;
+        
+        EvaluationResponse(double confidence, double accuracy, double relevance, String notes) {
+            this.confidence = confidence;
+            this.accuracy = accuracy;
+            this.relevance = relevance;
+            this.notes = notes;
+        }
     }
 }
