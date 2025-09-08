@@ -14,7 +14,7 @@ public class OpenAiConfig {
     @Value("${ai.openai.api-key}")
     private String openaiApiKey;
 
-    @Value("${ai.openai.model:gpt-4}")
+    @Value("${ai.openai.model:gpt-3.5-turbo}")
     private String model;
 
     @Value("${ai.openai.temperature:0.7}")
