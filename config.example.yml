@@ -1,0 +1,61 @@
+# Example configuration for Agentic AI Application
+# Copy this file to application.yml and update with your values
+
+spring:
+  application:
+    name: agentic-ai-app
+  
+  # Database Configuration
+  datasource:
+    url: jdbc:h2:mem:agenticdb
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: password
+  
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    show-sql: true
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.H2Dialect
+        format_sql: true
+  
+  # H2 Console
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+
+# AI Service Configuration
+ai:
+  openai:
+    api-key: ${OPENAI_API_KEY:your-openai-api-key-here}
+    model: gpt-3.5-turbo
+    temperature: 0.7
+    max-tokens: 2000
+
+# Application Configuration
+app:
+  name: Agentic AI Application
+  version: 1.0.0
+  description: Intelligent AI application for querying databases and APIs
+
+# Logging Configuration
+logging:
+  level:
+    com.agenticapp: DEBUG
+    org.springframework.ai: DEBUG
+    com.theokanning.openai: DEBUG
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} - %msg%n"
+
+# Management Endpoints
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: always
