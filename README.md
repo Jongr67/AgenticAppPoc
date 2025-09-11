@@ -8,7 +8,8 @@ A sophisticated Spring Boot-based AI application that simulates intelligent info
 **✅ Core Architecture**: Complete Spring Boot application with full service layer  
 **✅ API Endpoints**: All REST endpoints tested and working  
 **✅ Database**: H2 in-memory database operational with JPA + MongoDB support  
-**⚠️ AI Integration**: Currently using placeholder services (no real AI models yet)
+**✅ AI Integration**: OpenAI GPT-3.5-turbo integrated (requires API credits)  
+**🆓 Free AI Option**: Ollama integration added for completely free local AI
 
 ## Features
 
@@ -172,7 +173,35 @@ public class AiEvaluationServiceImpl implements AiEvaluationService {
 - Java 17 or higher
 - Maven 3.6+
 - MongoDB (optional, for knowledge base features)
-- **OpenAI API key** (for real AI integration)
+- **AI Service**: Ollama (free) OR OpenAI API key (paid)
+
+## 🆓 Free AI Options
+
+### Option 1: Ollama (Recommended - 100% Free)
+```bash
+# Install Ollama
+# Windows: Download from https://ollama.ai/download
+# Mac: brew install ollama
+# Linux: curl -fsSL https://ollama.ai/install.sh | sh
+
+# Pull a model
+ollama pull llama2
+
+# Start Ollama server
+ollama serve
+
+# Test your app - it will automatically use Ollama!
+```
+
+### Option 2: OpenAI (Requires Credits)
+- Set your OpenAI API key: `set OPENAI_API_KEY=your-key-here`
+- Add credits to your OpenAI account
+- App will use OpenAI when available
+
+### Option 3: Other Free APIs
+- Hugging Face (1,000 requests/month free)
+- Groq (free tier with rate limits)
+- Together AI ($5 free credits monthly)
 
 ### Installation
 

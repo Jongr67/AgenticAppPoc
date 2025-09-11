@@ -1,3 +1,6 @@
+server:
+  port: 8083
+
 spring:
   application:
     name: agentic-ai-app
@@ -32,12 +35,20 @@ spring:
 
 # AI Service Configuration
 ai:
+  # OpenAI Configuration (requires API key and credits)
   openai:
     api-key: ${OPENAI_API_KEY:your-openai-api-key-here}
     model: gpt-3.5-turbo
     temperature: 0.7
     max-tokens: 2000
   
+  # Ollama Configuration (FREE - runs locally)
+  ollama:
+    base-url: http://localhost:11434
+    model: phi
+    enabled: true
+  
+  # Gemini Configuration (requires API key)
   gemini:
     api-key: ${GEMINI_API_KEY:your-gemini-api-key-here}
     project-id: ${GEMINI_PROJECT_ID:your-project-id}

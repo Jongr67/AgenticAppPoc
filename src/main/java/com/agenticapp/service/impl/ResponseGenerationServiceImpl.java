@@ -5,7 +5,7 @@ import com.agenticapp.dto.QueryResponse;
 import com.agenticapp.model.Query;
 import com.agenticapp.model.QueryResult;
 import com.agenticapp.service.ResponseGenerationService;
-import com.agenticapp.service.OpenAiServiceHelper;
+import com.agenticapp.service.AiServiceRouter;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.slf4j.Logger;
@@ -22,7 +22,7 @@ public class ResponseGenerationServiceImpl implements ResponseGenerationService 
     private static final Logger logger = LoggerFactory.getLogger(ResponseGenerationServiceImpl.class);
     
     @Autowired
-    private OpenAiServiceHelper openAiService;
+    private AiServiceRouter aiServiceRouter;
     
     @Override
     public QueryResponse generateResponse(Query query, List<QueryResult> results, QueryRequest request) {
@@ -46,7 +46,14 @@ public class ResponseGenerationServiceImpl implements ResponseGenerationService 
                 response.setEvaluationSummary("Results processed successfully");
                 
                 // Add confidence indicators
-                response.setResponse(addConfidenceIndicators(response.getResponse(), results));
+                String responseWithConfidence = addConfidenceIndicators(response.getResponse(), results);
+                
+                // Final truncation to ensure response fits in database
+                if (responseWithConfidence.length() > 4500) {
+                    responseWithConfidence = responseWithConfidence.substring(0, 4500) + "... [Response truncated]";
+                }
+                
+                response.setResponse(responseWithConfidence);
                 
                 // Generate recommendations
                 List<String> recommendations = generateRecommendations(query, results);
@@ -114,7 +121,12 @@ public class ResponseGenerationServiceImpl implements ResponseGenerationService 
             }
             
             // Get AI-synthesized response
-            String aiResponse = openAiService.sendChatCompletion(systemMessage, userMessage.toString());
+            String aiResponse = aiServiceRouter.sendChatCompletion(systemMessage, userMessage.toString());
+            
+            // Limit AI response to prevent database overflow
+            if (aiResponse.length() > 3500) {
+                aiResponse = aiResponse.substring(0, 3500) + "... [Response truncated for display]";
+            }
             
             // Add source attribution
             StringBuilder finalResponse = new StringBuilder(aiResponse);
@@ -123,7 +135,13 @@ public class ResponseGenerationServiceImpl implements ResponseGenerationService 
                     .map(Enum::toString)
                     .collect(Collectors.joining(", ")));
             
-            return finalResponse.toString();
+            // Final check to ensure total response fits in database
+            String finalResponseStr = finalResponse.toString();
+            if (finalResponseStr.length() > 4500) {
+                finalResponseStr = finalResponseStr.substring(0, 4500) + "... [Response truncated]";
+            }
+            
+            return finalResponseStr;
             
         } catch (Exception e) {
             logger.error("Error synthesizing information: {}", e.getMessage(), e);

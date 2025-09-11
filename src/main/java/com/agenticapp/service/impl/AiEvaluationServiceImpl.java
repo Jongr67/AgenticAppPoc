@@ -2,7 +2,7 @@ package com.agenticapp.service.impl;
 
 import com.agenticapp.model.QueryResult;
 import com.agenticapp.service.AiEvaluationService;
-import com.agenticapp.service.OpenAiServiceHelper;
+import com.agenticapp.service.AiServiceRouter;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.slf4j.Logger;
@@ -17,7 +17,7 @@ public class AiEvaluationServiceImpl implements AiEvaluationService {
     private static final Logger logger = LoggerFactory.getLogger(AiEvaluationServiceImpl.class);
     
     @Autowired
-    private OpenAiServiceHelper openAiService;
+    private AiServiceRouter aiServiceRouter;
     
     @Override
     public QueryResult evaluateResult(QueryResult result) {
@@ -31,7 +31,7 @@ public class AiEvaluationServiceImpl implements AiEvaluationService {
                 
                 String userMessage = "Please evaluate this content:\n\n" + result.getContent();
                 
-                String aiResponse = openAiService.sendChatCompletion(systemMessage, userMessage);
+                String aiResponse = aiServiceRouter.sendChatCompletion(systemMessage, userMessage);
                 
                 // Parse AI response and update result
                 EvaluationResponse evaluation = parseEvaluationResponse(aiResponse);

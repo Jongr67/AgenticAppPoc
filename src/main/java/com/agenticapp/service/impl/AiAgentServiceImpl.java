@@ -38,6 +38,9 @@ public class AiAgentServiceImpl implements AiAgentService {
     private InformationRetrievalService informationRetrievalService;
     
     @Autowired
+    private DatabaseQueryService databaseQueryService;
+    
+    @Autowired
     private AiEvaluationService aiEvaluationService;
     
     @Autowired
@@ -154,28 +157,47 @@ public class AiAgentServiceImpl implements AiAgentService {
     private List<QueryResult> retrieveInformation(Query query, QueryRequest request) {
         List<QueryResult> results = new ArrayList<>();
         
-        // Retrieve from knowledge base
-        CompletableFuture<List<QueryResult>> kbResults = CompletableFuture.supplyAsync(() ->
-                informationRetrievalService.searchKnowledgeBase(query.getQueryText()));
-        
-        // Retrieve from database
-        CompletableFuture<List<QueryResult>> dbResults = CompletableFuture.supplyAsync(() ->
-                informationRetrievalService.searchDatabase(query.getQueryText()));
-        
-        // Retrieve from external APIs
-        CompletableFuture<List<QueryResult>> apiResults = CompletableFuture.supplyAsync(() ->
-                informationRetrievalService.searchExternalApis(query.getQueryText()));
-        
-        // Wait for all results
         try {
-            results.addAll(kbResults.get());
+            // For database queries, use the new DatabaseQueryService directly
+            if (request.getQueryType() == Query.QueryType.DATABASE_QUERY || 
+                isDatabaseRelatedQuery(query.getQueryText())) {
+                
+                logger.info("Using DatabaseQueryService for query: {}", query.getQueryText());
+                results.addAll(databaseQueryService.executeNaturalLanguageQuery(query.getQueryText()));
+                
+                // If we got good database results, return them
+                if (!results.isEmpty() && results.stream().anyMatch(r -> r.getRelevanceScore() != null && r.getRelevanceScore() > 0.5)) {
+                    return results;
+                }
+            }
+            
+            // Fallback to the original multi-source approach
+            // Retrieve from database (this will use the new DatabaseQueryService)
+            CompletableFuture<List<QueryResult>> dbResults = CompletableFuture.supplyAsync(() ->
+                    informationRetrievalService.searchDatabase(query.getQueryText()));
+            
+            // Retrieve from external APIs (only if database didn't provide good results)
+            CompletableFuture<List<QueryResult>> apiResults = CompletableFuture.supplyAsync(() ->
+                    informationRetrievalService.searchExternalApis(query.getQueryText()));
+            
+            // Wait for results
             results.addAll(dbResults.get());
             results.addAll(apiResults.get());
+            
         } catch (Exception e) {
             logger.error("Error retrieving information: {}", e.getMessage(), e);
         }
         
         return results;
+    }
+    
+    private boolean isDatabaseRelatedQuery(String queryText) {
+        String lowerQuery = queryText.toLowerCase();
+        return lowerQuery.contains("employee") || lowerQuery.contains("department") || 
+               lowerQuery.contains("product") || lowerQuery.contains("salary") ||
+               lowerQuery.contains("budget") || lowerQuery.contains("how many") ||
+               lowerQuery.contains("count") || lowerQuery.contains("list") ||
+               lowerQuery.contains("show") || lowerQuery.contains("find");
     }
     
     private List<QueryResult> evaluateResults(List<QueryResult> results, Query query) {
@@ -217,5 +239,65 @@ public class AiAgentServiceImpl implements AiAgentService {
         response.setErrorMessage(errorMessage);
         response.setCompletedAt(LocalDateTime.now());
         return response;
+    }
+    
+    @Override
+    public List<Map<String, Object>> getDebugLogs() {
+        try {
+            List<Query> allQueries = queryRepository.findAll();
+            List<Map<String, Object>> debugLogs = new ArrayList<>();
+            
+            for (Query query : allQueries) {
+                Map<String, Object> debugInfo = new HashMap<>();
+                debugInfo.put("queryId", query.getId());
+                debugInfo.put("queryText", query.getQueryText());
+                debugInfo.put("queryType", query.getQueryType());
+                debugInfo.put("status", query.getStatus());
+                debugInfo.put("createdAt", query.getCreatedAt());
+                debugInfo.put("processedAt", query.getProcessedAt());
+                debugInfo.put("completedAt", query.getCompletedAt());
+                debugInfo.put("confidenceScore", query.getConfidenceScore());
+                debugInfo.put("userFeedback", query.getUserFeedback());
+                
+                // Get all results for this query
+                List<QueryResult> results = queryResultRepository.findByQueryId(query.getId());
+                List<Map<String, Object>> resultDetails = new ArrayList<>();
+                
+                for (QueryResult result : results) {
+                    Map<String, Object> resultInfo = new HashMap<>();
+                    resultInfo.put("id", result.getId());
+                    resultInfo.put("source", result.getSource());
+                    resultInfo.put("content", result.getContent());
+                    resultInfo.put("metadata", result.getMetadata());
+                    resultInfo.put("relevanceScore", result.getRelevanceScore());
+                    resultInfo.put("accuracyScore", result.getAccuracyScore());
+                    resultInfo.put("confidenceScore", result.getConfidenceScore());
+                    resultInfo.put("evaluationNotes", result.getEvaluationNotes());
+                    resultInfo.put("isVerified", result.getIsVerified());
+                    resultInfo.put("retrievedAt", result.getRetrievedAt());
+                    resultInfo.put("evaluatedAt", result.getEvaluatedAt());
+                    resultInfo.put("status", result.getStatus());
+                    resultDetails.add(resultInfo);
+                }
+                
+                debugInfo.put("results", resultDetails);
+                debugLogs.add(debugInfo);
+            }
+            
+            // Sort by creation time, newest first
+            debugLogs.sort((a, b) -> {
+                LocalDateTime timeA = (LocalDateTime) a.get("createdAt");
+                LocalDateTime timeB = (LocalDateTime) b.get("createdAt");
+                if (timeA == null && timeB == null) return 0;
+                if (timeA == null) return 1;
+                if (timeB == null) return -1;
+                return timeB.compareTo(timeA);
+            });
+            
+            return debugLogs;
+        } catch (Exception e) {
+            logger.error("Error getting debug logs: {}", e.getMessage(), e);
+            throw new RuntimeException("Failed to get debug logs", e);
+        }
     }
 }

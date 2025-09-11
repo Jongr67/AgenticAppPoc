@@ -3,6 +3,8 @@ package com.agenticapp.service;
 import com.agenticapp.dto.QueryRequest;
 import com.agenticapp.dto.QueryResponse;
 import com.agenticapp.model.Query;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 public interface AiAgentService {
@@ -49,5 +51,11 @@ public interface AiAgentService {
      * @param limit The maximum number of queries to return
      * @return List of recent queries
      */
-    java.util.List<Query> getQueryHistory(String userId, int limit);
+    List<Query> getQueryHistory(String userId, int limit);
+    
+    /**
+     * Get debug logs for all queries and responses
+     * @return List of debug information for all queries
+     */
+    List<Map<String, Object>> getDebugLogs();
 }
